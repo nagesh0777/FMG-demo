@@ -1,0 +1,73 @@
+services:
+  # OCR Engine - FastAPI (start first)
+  ocr-engine:
+    build:
+      context: ./ocr-engine
+      dockerfile: Dockerfile
+    container_name: fmg-ocr-engine
+    ports:
+      - "8001:8001"
+    environment:
+      - GROQ_API_KEY=${GROQ_API_KEY}
+      - GROQ_API_KEY_1=${GROQ_API_KEY_1}
+      - GROQ_API_KEY_2=${GROQ_API_KEY_2}
+      - LANGFUSE_PUBLIC_KEY=${LANGFUSE_PUBLIC_KEY}
+      - LANGFUSE_SECRET_KEY=${LANGFUSE_SECRET_KEY}
+      - LANGFUSE_HOST=${LANGFUSE_HOST}
+      - GOOGLE_API_KEY=${GOOGLE_API_KEY:-}
+    networks:
+      - fmg-network
+    healthcheck:
+      test: [ "CMD", "curl", "-f", "http://localhost:8001/docs" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  # Backend - Spring Boot (start after OCR)
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: fmg-backend
+    ports:
+      - "8080:8080"
+    environment:
+      - SPRING_PROFILES_ACTIVE=docker
+      - OCR_ENGINE_URL=http://ocr-engine:8001
+    volumes:
+      - ./uploads:/app/uploads
+    depends_on:
+      ocr-engine:
+        condition: service_healthy
+    networks:
+      - fmg-network
+    healthcheck:
+      test: [ "CMD", "curl", "-f", "http://localhost:8080/api/auth/health", "||", "exit", "1" ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    restart: unless-stopped
+
+  # Frontend - React + Nginx (start last)
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: fmg-frontend
+    ports:
+      - "80:80"
+    depends_on:
+      backend:
+        condition: service_started
+    networks:
+      - fmg-network
+    restart: unless-stopped
+
+networks:
+  fmg-network:
+    driver: bridge
+
+volumes:
+  uploads:

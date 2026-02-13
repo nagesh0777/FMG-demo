@@ -1,0 +1,16 @@
+fastapi
+uvicorn
+python-multipart
+opencv-python-headless
+numpy
+pillow
+langchain
+langchain-core
+langchain-openai
+langfuse[langchain]
+python-dotenv
+groq
+easyocr
+langchain-groq
+pdf2image
+langchain-google-genai
